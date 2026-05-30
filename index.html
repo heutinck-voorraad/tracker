@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Heutinck Voorraadverloop</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&display=swap');
+
+  :root {
+    --bg:      #0a130a;
+    --bg2:     #101c10;
+    --bg3:     #152415;
+    --border:  #1e3a1e;
+    --border2: #2d5a2d;
+    --g0:      #5a9a5a;
+    --g1:      #90ee90;
+    --g2:      #c8e8c8;
+    --c1:      #ef4444;
+    --c2:      #f97316;
+    --c3:      #facc15;
+    --c4:      #4ade80;
+    --c5:      #166534;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%; height: 100dvh;
+    background: var(--bg);
+    color: var(--g2);
+    font-family: 'DM Sans', sans-serif;
+    overscroll-behavior: none;
+  }
+
+  /* ── Schermen ─────────────────────────────────────── */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    transition: transform .28s cubic-bezier(.4,0,.2,1), opacity .28s;
+  }
+  .screen.hidden   { transform: translateX(100%); opacity: 0; pointer-events: none; }
+  .screen.slide-in { transform: translateX(0);    opacity: 1; }
+
+  /* ── Header ──────────────────────────────────────── */
+  .hdr {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border2);
+    padding: calc(var(--safe-top) + 14px) 18px 14px;
+    display: flex; align-items: center; gap: 12px;
+    flex-shrink: 0;
+  }
+  .hdr-back {
+    background: none; border: none; color: var(--g0);
+    font-size: 22px; cursor: pointer; padding: 4px 8px 4px 0;
+    line-height: 1; flex-shrink: 0;
+  }
+  .hdr-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; font-weight: 500;
+    color: var(--g1); letter-spacing: .5px;
+    flex: 1;
+  }
+  .hdr-sub { font-size: 10px; color: var(--g0); letter-spacing: 2px; text-transform: uppercase; }
+
+  /* ── Zoekscherm ──────────────────────────────────── */
+  #screen-zoek {
+    padding-top: var(--safe-top);
+  }
+
+  .zoek-hero {
+    padding: 28px 20px 20px;
+    flex-shrink: 0;
+  }
+  .zoek-hero .merk {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 4px; color: var(--g0);
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  .zoek-hero h1 {
+    font-size: 22px; font-weight: 700; color: var(--g1);
+    margin-bottom: 18px; letter-spacing: -.3px;
+  }
+
+  .zoek-wrap {
+    position: relative;
+  }
+  .zoek-icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--g0); font-size: 18px; pointer-events: none;
+  }
+  #zoek-input {
+    width: 100%;
+    padding: 16px 16px 16px 44px;
+    background: var(--bg3);
+    border: 1.5px solid var(--border2);
+    border-radius: 14px;
+    color: var(--g1);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 18px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  #zoek-input:focus { border-color: var(--g0); }
+  #zoek-input::placeholder { color: var(--g0); opacity: .7; }
+
+  .zoek-hint {
+    padding: 10px 20px 0;
+    font-size: 11px; color: var(--g0);
+    flex-shrink: 0;
+  }
+
+  /* Geslacht-lijst */
+  #genus-list {
+    flex: 1; overflow-y: auto;
+    padding: 8px 0 calc(var(--safe-bot) + 8px);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .genus-item {
+    display: flex; align-items: center;
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background .1s;
+    gap: 12px;
+    min-height: 58px;
+  }
+  .genus-item:active { background: var(--bg3); }
+
+  .genus-name {
+    font-size: 17px; font-weight: 500; color: var(--g2);
+    flex: 1;
+  }
+  .genus-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; color: var(--g0);
+    white-space: nowrap;
+  }
+  .genus-chevron { color: var(--border2); font-size: 14px; }
+
+  .genus-dots {
+    display: flex; gap: 3px; align-items: center;
+  }
+  .gdot {
+    width: 8px; height: 8px; border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Geen data */
+  #geen-data {
+    display: none;
+    flex-direction: column;
+    align-items: center; justify-content: center;
+    flex: 1;
+    gap: 12px; padding: 40px 30px;
+  }
+  #geen-data.show { display: flex; }
+  #geen-data .gd-icon { font-size: 40px; }
+  #geen-data p { text-align: center; color: var(--g0); font-size: 14px; line-height: 1.5; }
+  .btn-restore-big {
+    margin-top: 8px;
+    padding: 14px 24px;
+    background: var(--border2);
+    border: none; border-radius: 12px;
+    color: var(--g1);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+  }
+
+  /* ── Detail scherm ───────────────────────────────── */
+  #screen-detail { background: var(--bg); }
+
+  .detail-search-wrap {
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #detail-zoek {
+    width: 100%;
+    padding: 10px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--g1);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; outline: none;
+  }
+  #detail-zoek::placeholder { color: var(--g0); opacity: .7; }
+
+  /* Weekkolom-header */
+  .week-hdr {
+    display: flex; align-items: center;
+    padding: 6px 18px;
+    border-bottom: 1px solid var(--border2);
+    background: var(--bg2);
+    overflow-x: auto;
+    flex-shrink: 0;
+    gap: 0;
+    scrollbar-width: none;
+  }
+  .week-hdr::-webkit-scrollbar { display: none; }
+  .wh-plant { 
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; color: var(--g0);
+    min-width: 160px; flex-shrink: 0;
+  }
+  .wh-weeks {
+    display: flex; gap: 2px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .wh-weeks::-webkit-scrollbar { display: none; }
+  .wh-wk {
+    min-width: 38px; text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px; color: var(--g0);
+    line-height: 1.3; flex-shrink: 0;
+  }
+  .wh-wk .wh-mo { font-size: 8px; color: #3a6a3a; }
+
+  /* Plant rijen */
+  #plant-list {
+    flex: 1; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(var(--safe-bot) + 8px);
+  }
+
+  .plant-row {
+    display: flex; align-items: center;
+    border-bottom: 1px solid var(--border);
+    min-height: 52px;
+  }
+  .plant-row:nth-child(even) { background: var(--bg2); }
+
+  .plant-nm {
+    min-width: 160px; max-width: 160px;
+    padding: 8px 10px 8px 18px;
+    font-size: 13px; color: var(--g2);
+    line-height: 1.3; flex-shrink: 0;
+    word-break: break-word;
+  }
+  .plant-nm .genus-part { color: var(--g0); font-size: 11px; }
+
+  .plant-weeks {
+    display: flex; gap: 2px;
+    overflow-x: auto; scrollbar-width: none;
+    padding: 6px 4px;
+    align-items: center;
+  }
+  .plant-weeks::-webkit-scrollbar { display: none; }
+
+  .wk-dot {
+    min-width: 38px; height: 38px;
+    border-radius: 6px;
+    border: 1px solid rgba(0,0,0,.3);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: transform .1s;
+    position: relative;
+  }
+  .wk-dot:active { transform: scale(.92); }
+  .wk-dot.empty { background: transparent; border-color: var(--border); }
+  .wk-dot .qty-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px; color: rgba(0,0,0,.7);
+    font-weight: 500; pointer-events: none;
+    text-align: center; line-height: 1; padding: 0 2px;
+  }
+  .wk-dot.empty .qty-label { display: none; }
+
+  /* Geen planten */
+  .geen-planten {
+    padding: 40px 20px; text-align: center;
+    color: var(--g0); font-size: 14px;
+  }
+
+  /* ── Toast popup ────────────────────────────────── */
+  #toast {
+    position: fixed; bottom: calc(var(--safe-bot) + 24px); left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--bg2); border: 1.5px solid var(--border2);
+    border-radius: 14px; padding: 12px 18px;
+    min-width: 200px; max-width: 85vw;
+    box-shadow: 0 8px 32px rgba(0,0,0,.7);
+    z-index: 999;
+    opacity: 0; transition: opacity .2s, transform .2s;
+    pointer-events: none; text-align: center;
+  }
+  #toast.show {
+    opacity: 1; transform: translateX(-50%) translateY(0);
+  }
+  .toast-week { font-size: 10px; color: var(--g0); margin-bottom: 4px; font-family: 'DM Mono', monospace; }
+  .toast-name { font-size: 15px; font-weight: 600; color: var(--g1); margin-bottom: 6px; }
+  .toast-qty  { font-size: 22px; font-weight: 700; color: var(--g1); margin-bottom: 2px; }
+  .toast-unit { font-size: 11px; color: var(--g0); }
+  .toast-swatch {
+    display: inline-block; width: 12px; height: 12px;
+    border-radius: 3px; margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  /* ── Loading overlay ────────────────────────────── */
+  #loading {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; z-index: 9999;
+    transition: opacity .3s;
+  }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  #loading.gone { display: none; }
+  .lo-logo { font-family: 'DM Mono', monospace; font-size: 14px; color: var(--g1); letter-spacing: 1px; }
+  .lo-sub  { font-size: 11px; color: var(--g0); }
+  .lo-bar-wrap { width: 200px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .lo-bar { height: 4px; background: var(--g1); border-radius: 2px; width: 0%; transition: width .2s; }
+
+  /* ── Restore input ─────────────────────────────── */
+  input[type=file] { display: none; }
+
+  /* ── Legend strip ───────────────────────────────── */
+  .legend-strip {
+    display: flex; gap: 8px; align-items: center;
+    padding: 6px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    flex-shrink: 0; flex-wrap: wrap;
+  }
+  .ls-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--g0); }
+  .ls-dot  { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* ── Week selector (jaar-tabs bovenin detail) ───── */
+  .yr-tabs {
+    display: flex; gap: 4px;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    flex-shrink: 0;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .yr-tabs::-webkit-scrollbar { display: none; }
+  .yr-tab {
+    padding: 6px 14px; border-radius: 8px;
+    border: 1.5px solid var(--border2);
+    background: transparent; color: var(--g0);
+    font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    transition: all .15s;
+  }
+  .yr-tab.active { background: var(--border2); color: #fff; }
+
+  /* Scrollbar sync */
+  .scroll-sync { overflow-x: auto; scrollbar-width: none; }
+  .scroll-sync::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="lo-logo">HEUTINCK</div>
+  <div class="lo-sub" id="lo-sub">Laden…</div>
+  <div class="lo-bar-wrap"><div class="lo-bar" id="lo-bar"></div></div>
+</div>
+
+<!-- Zoekscherm -->
+<div class="screen" id="screen-zoek">
+  <div class="zoek-hero">
+    <div class="merk">Kwekerij Heutinck</div>
+    <h1>Voorraad verloop per week</h1>
+    <div class="zoek-wrap">
+      <span class="zoek-icon">🔍</span>
+      <input id="zoek-input" type="search" autocomplete="off" autocorrect="off" spellcheck="false"
+             placeholder="Aster, Geranium, Hosta…">
+    </div>
+  </div>
+  <div class="zoek-hint" id="zoek-hint"></div>
+  <div id="import-toolbar" style="display:none; padding: 0 20px 10px; display:none; gap:8px; flex-wrap:wrap">
+    <input type="file" id="file-xlsx-toolbar" accept=".xlsx" multiple>
+    <button class="btn-restore-big" style="font-size:13px;padding:10px 16px;background:var(--bg3);border:1.5px solid var(--border2)" onclick="document.getElementById('file-xlsx-toolbar').click()">
+      📥 Weeklijst toevoegen (.xlsx)
+    </button>
+  </div>
+
+  <div id="genus-list"></div>
+
+  <div id="geen-data">
+    <div class="gd-icon">🌿</div>
+    <p>Nog geen voorraaddata.<br>Laad eerst een backup (.json) of een Heutinck weeklijst (.xlsx).</p>
+    <input type="file" id="file-restore" accept=".json">
+    <input type="file" id="file-xlsx-import" accept=".xlsx" multiple>
+    <button class="btn-restore-big" onclick="document.getElementById('file-restore').click()">
+      📂 Backup laden (.json)
+    </button>
+    <button class="btn-restore-big" style="margin-top:10px;background:var(--bg3);border:1.5px solid var(--border2)" onclick="document.getElementById('file-xlsx-import').click()">
+      📥 Weeklijst toevoegen (.xlsx)
+    </button>
+  </div>
+</div>
+
+<!-- Detail scherm -->
+<div class="screen hidden" id="screen-detail">
+  <div class="hdr">
+    <button class="hdr-back" id="btn-back">‹</button>
+    <div class="hdr-title">
+      <div class="hdr-sub">Geslacht</div>
+      <div id="detail-genus-name">—</div>
+    </div>
+  </div>
+
+  <div class="yr-tabs" id="yr-tabs"></div>
+
+  <div class="detail-search-wrap">
+    <input id="detail-zoek" type="search" placeholder="Soort / cultivar zoeken…" autocomplete="off" autocorrect="off" spellcheck="false">
+  </div>
+
+  <div class="legend-strip">
+    <div class="ls-item"><div class="ls-dot" style="background:#ef4444"></div>&lt;100</div>
+    <div class="ls-item"><div class="ls-dot" style="background:#f97316"></div>100–250</div>
+    <div class="ls-item"><div class="ls-dot" style="background:#facc15"></div>250–500</div>
+    <div class="ls-item"><div class="ls-dot" style="background:#4ade80"></div>500–1k</div>
+    <div class="ls-item"><div class="ls-dot" style="background:#166534"></div>&gt;1k</div>
+    <div class="ls-item" style="margin-left:auto; font-size:10px; color:var(--g0)" id="week-range-label"></div>
+  </div>
+
+  <!-- Week-header (gesynchroniseerd scrollen) -->
+  <div class="week-hdr" id="week-hdr">
+    <div class="wh-plant">Plant</div>
+    <div class="wh-weeks" id="wh-weeks"></div>
+  </div>
+
+  <div id="plant-list"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast">
+  <div class="toast-week" id="t-week"></div>
+  <div class="toast-name" id="t-name"></div>
+  <div>
+    <span class="toast-swatch" id="t-swatch"></span>
+    <span class="toast-qty" id="t-qty"></span>
+  </div>
+  <div class="toast-unit">stuks verkoopbaar</div>
+</div>
+
+<script>
+// ── IndexedDB ───────────────────────────────────────────────────────────────
+const IDB_NAME = 'heutinck_db', IDB_STORE = 'chunks';
+
+function openIdb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(IDB_NAME, 1);
+    r.onupgradeneeded = e => {
+      const idb = e.target.result;
+      if (!idb.objectStoreNames.contains(IDB_STORE)) idb.createObjectStore(IDB_STORE);
+      if (!idb.objectStoreNames.contains('meta')) idb.createObjectStore('meta');
+    };
+    r.onsuccess = e => res(e.target.result);
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+function idbGetAll(store, idb) {
+  return new Promise((res, rej) => {
+    const tx = idb.transaction(store, 'readonly');
+    const out = {};
+    const cur = tx.objectStore(store).openCursor();
+    cur.onsuccess = e => {
+      const c = e.target.result;
+      if (c) { out[c.key] = c.value; c.continue(); } else res(out);
+    };
+    cur.onerror = e => rej(e.target.error);
+  });
+}
+function idbPut(store, key, value, idb) {
+  return new Promise((res, rej) => {
+    const tx = idb.transaction(store, 'readwrite');
+    const r  = tx.objectStore(store).put(value, key);
+    r.onsuccess = () => res();
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+function idbClear(store, idb) {
+  return new Promise((res, rej) => {
+    const tx = idb.transaction(store, 'readwrite');
+    const r  = tx.objectStore(store).clear();
+    r.onsuccess = () => res();
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+
+// ── State ───────────────────────────────────────────────────────────────────
+let db = {};              // { year: { week: { code: {name, qty} } } }
+let currentGenus = '';
+let selectedYear = '';    // welk jaar getoond in detail
+
+// ── Kleur ───────────────────────────────────────────────────────────────────
+function stockColor(q) {
+  if (q < 100)  return '#ef4444';
+  if (q < 250)  return '#f97316';
+  if (q < 500)  return '#facc15';
+  if (q < 1000) return '#4ade80';
+  return '#166534';
+}
+
+// ── Maandlabel uit weeknummer ────────────────────────────────────────────────
+function monthLabel(week, yr) {
+  const jan4 = new Date(Number(yr), 0, 4);
+  const start = new Date(jan4);
+  start.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7));
+  const d = new Date(start);
+  d.setDate(d.getDate() + (week - 1) * 7);
+  return d.toLocaleString('nl', { month: 'short' });
+}
+
+// ── Laad & sla op ─────────────────────────────────────────────────────────
+function setProgress(pct, txt) {
+  document.getElementById('lo-bar').style.width = pct + '%';
+  if (txt) document.getElementById('lo-sub').textContent = txt;
+}
+function hideLoading() {
+  const el = document.getElementById('loading');
+  el.classList.add('hide');
+  setTimeout(() => el.classList.add('gone'), 350);
+}
+
+async function loadFromIdb() {
+  setProgress(10, 'Database openen…');
+  const idb = await openIdb();
+  setProgress(35, 'Data ophalen…');
+  const chunks = await idbGetAll(IDB_STORE, idb);
+  idb.close();
+  setProgress(75, 'Verwerken…');
+  const result = {};
+  for (const [key, chunk] of Object.entries(chunks)) {
+    const m = key.match(/^(\d{4})_Q\d$/);
+    if (!m) continue;
+    const yr = m[1];
+    if (!result[yr]) result[yr] = {};
+    Object.assign(result[yr], chunk);
+  }
+  db = result;
+  await new Promise(r => setTimeout(r, 120));
+  setProgress(100, 'Klaar!');
+  await new Promise(r => setTimeout(r, 250));
+  hideLoading();
+  buildZoekscherm();
+}
+
+async function saveDb() {
+  const idb = await openIdb();
+  await idbClear(IDB_STORE, idb);
+  for (const [yr, weeks] of Object.entries(db)) {
+    const quarters = {};
+    for (const [w, data] of Object.entries(weeks)) {
+      const q = 'Q' + Math.min(4, Math.ceil(Number(w) / 13));
+      if (!quarters[q]) quarters[q] = {};
+      quarters[q][w] = data;
+    }
+    for (const [q, chunk] of Object.entries(quarters)) {
+      await idbPut(IDB_STORE, yr + '_' + q, chunk, idb);
+    }
+  }
+  idb.close();
+}
+
+// ── Restore JSON ─────────────────────────────────────────────────────────
+document.getElementById('file-restore').addEventListener('change', function() {
+  const file = this.files[0];
+  if (!file) return;
+  this.value = '';
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Ongeldig formaat');
+      db = parsed;
+      await saveDb();
+      buildZoekscherm();
+    } catch(err) {
+      alert('Fout bij laden: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+// ── Weeknummer uit bestandsnaam (dd-mm-yyyy) ──────────────────────────────
+function weekFromDate(name) {
+  // Zoek dd-mm-yyyy patroon
+  const m = name.match(/(\d{2})-(\d{2})-(\d{4})/);
+  if (!m) return null;
+  const [, dd, mm, yyyy] = m;
+  const d = new Date(`${yyyy}-${mm}-${dd}`);
+  if (isNaN(d)) return null;
+  // ISO week
+  const jan4 = new Date(d.getFullYear(), 0, 4);
+  const startW1 = new Date(jan4);
+  startW1.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7));
+  const week = Math.floor((d - startW1) / (7 * 86400000)) + 1;
+  const year = String(d.getFullYear());
+  return { week, year };
+}
+
+// ── XLSX weeklijst importeren ──────────────────────────────────────────────
+function importXlsx(files) {
+  if (!files || !files.length) return;
+  // SheetJS is niet geladen — we parsen met de File API + een eenvoudige XLSX-parser
+  // We laden SheetJS dynamisch als die er nog niet is
+  function doImport() {
+    const results = [], errors = [];
+    let done = 0;
+
+    Array.from(files).forEach(file => {
+      const info = weekFromDate(file.name);
+      if (!info) {
+        errors.push(`"${file.name}": geen datum (dd-mm-yyyy) gevonden in bestandsnaam`);
+        done++;
+        if (done === files.length) finish(results, errors);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async e => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+          // Zoek header-rij met 'Plantnaam'
+          const hi = rows.findIndex(r => r[0] && String(r[0]).toLowerCase().includes('plantnaam'));
+          if (hi === -1) throw new Error('kolom "Plantnaam" niet gevonden');
+
+          const plants = rows.slice(hi + 1).filter(r =>
+            r[0] && typeof r[1] === 'number' && r[5]
+          );
+          if (plants.length === 0) throw new Error('geen geldige plantrijen');
+
+          const { week, year } = info;
+          if (!db[year]) db[year] = {};
+          if (!db[year][week]) db[year][week] = {};
+          plants.forEach(r => {
+            db[year][week][String(r[5]).trim()] = {
+              name: String(r[0]).trim(),
+              qty:  Number(r[1])
+            };
+          });
+          results.push({ file: file.name, week, year, count: plants.length });
+        } catch(err) {
+          errors.push(`"${file.name}": ${err.message}`);
+        }
+        done++;
+        if (done === files.length) finish(results, errors);
+      };
+      reader.onerror = () => {
+        errors.push(`"${file.name}": leesfoout`);
+        done++;
+        if (done === files.length) finish(results, errors);
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  async function finish(results, errors) {
+    if (results.length > 0) {
+      await saveDb();
+      const msg = results.map(r => `week ${r.week} ${r.year}: ${r.count} planten`).join(', ');
+      alert('✓ Toegevoegd: ' + msg + (errors.length ? '\n\n⚠ Fouten:\n' + errors.join('\n') : ''));
+    } else {
+      alert('⚠ Geen data toegevoegd:\n' + errors.join('\n'));
+    }
+    buildZoekscherm();
+  }
+
+  // Laad SheetJS als nodig
+  if (typeof XLSX !== 'undefined') {
+    doImport();
+  } else {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    script.onload = doImport;
+    script.onerror = () => alert('Kon SheetJS niet laden. Controleer internetverbinding.');
+    document.head.appendChild(script);
+  }
+}
+
+// Beide xlsx file-inputs koppelen
+document.getElementById('file-xlsx-import').addEventListener('change', function() {
+  importXlsx(this.files); this.value = '';
+});
+document.getElementById('file-xlsx-toolbar').addEventListener('change', function() {
+  importXlsx(this.files); this.value = '';
+});
+
+// ── Geslachten ophalen ──────────────────────────────────────────────────────
+function getGeneraData(query) {
+  // Verzamel per geslacht: welke weken hebben voorraad (voor kleur-indicator)
+  const genera = {};
+  for (const [yr, weeks] of Object.entries(db)) {
+    // Gebruik alleen het geselecteerde jaar voor indicators (meest recente standaard)
+    const sortedWks = Object.keys(weeks).map(Number).sort((a,b) => b-a);
+    const latestWk = sortedWks[0];
+    if (!latestWk) continue;
+    for (const [code, plant] of Object.entries(weeks[latestWk])) {
+      const genus = plant.name.split(' ')[0];
+      const gLow  = genus.toLowerCase();
+      if (query && !gLow.startsWith(query.toLowerCase())) continue;
+      if (!genera[genus]) genera[genus] = { count: 0, qtys: [] };
+      genera[genus].count++;
+      genera[genus].qtys.push(plant.qty);
+    }
+  }
+  return Object.entries(genera)
+    .map(([name, d]) => ({ name, count: d.count, qtys: d.qtys }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+}
+
+// ── Zoekscherm bouwen ────────────────────────────────────────────────────────
+function buildZoekscherm(query = '') {
+  const hasData = Object.keys(db).length > 0;
+  document.getElementById('geen-data').classList.toggle('show', !hasData);
+  document.getElementById('genus-list').style.display = hasData ? '' : 'none';
+  document.getElementById('zoek-hint').style.display  = hasData ? '' : 'none';
+  document.getElementById('import-toolbar').style.display = hasData ? 'flex' : 'none';
+
+  if (!hasData) return;
+
+  const genera = getGeneraData(query);
+  document.getElementById('zoek-hint').textContent =
+    genera.length + ' geslachten' + (query ? ' gevonden' : ' beschikbaar');
+
+  const list = document.getElementById('genus-list');
+  if (genera.length === 0) {
+    list.innerHTML = '<div class="geen-planten">Geen geslacht gevonden voor "' + query + '"</div>';
+    return;
+  }
+
+  // Genereer HTML
+  const parts = [];
+  for (const g of genera) {
+    // Kleur-dots: toon verspreiding van qtys (max 5 representatieve dots)
+    const sample = g.qtys.slice(0, 5);
+    const dotsHtml = sample.map(q =>
+      `<div class="gdot" style="background:${stockColor(q)}"></div>`
+    ).join('');
+
+    parts.push(
+      `<div class="genus-item" data-genus="${g.name}">` +
+        `<div class="genus-dots">${dotsHtml}</div>` +
+        `<div class="genus-name">${g.name}</div>` +
+        `<div class="genus-count">${g.count} soorten</div>` +
+        `<div class="genus-chevron">›</div>` +
+      `</div>`
+    );
+  }
+  list.innerHTML = parts.join('');
+}
+
+// ── Detail scherm ──────────────────────────────────────────────────────────
+function buildDetailScherm(genus) {
+  currentGenus = genus;
+  document.getElementById('detail-genus-name').textContent = genus;
+  document.getElementById('detail-zoek').value = '';
+
+  // Jaar-tabs
+  const years = Object.keys(db).filter(y => /^\d{4}$/.test(y)).sort();
+  // Standaard: meest recente jaar
+  if (!selectedYear || !years.includes(selectedYear)) {
+    selectedYear = years[years.length - 1] || '';
+  }
+  buildYrTabs(years);
+  renderDetail('');
+}
+
+function buildYrTabs(years) {
+  const el = document.getElementById('yr-tabs');
+  el.innerHTML = years.map(yr =>
+    `<button class="yr-tab${yr === selectedYear ? ' active' : ''}" data-yr="${yr}">${yr}</button>`
+  ).join('');
+}
+
+function renderDetail(subQuery) {
+  if (!selectedYear || !db[selectedYear]) {
+    document.getElementById('plant-list').innerHTML = '<div class="geen-planten">Geen data voor ' + selectedYear + '</div>';
+    return;
+  }
+
+  // Weken in dit jaar
+  const weeks = Object.keys(db[selectedYear]).map(Number).sort((a,b) => a-b);
+
+  // Planten van dit geslacht
+  const plantsMap = {}; // code -> name
+  for (const wk of weeks) {
+    for (const [code, plant] of Object.entries(db[selectedYear][wk])) {
+      const genus = plant.name.split(' ')[0];
+      if (genus.toLowerCase() !== currentGenus.toLowerCase()) continue;
+      if (!plantsMap[code]) plantsMap[code] = plant.name;
+    }
+  }
+
+  let plants = Object.entries(plantsMap)
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+
+  if (subQuery) {
+    const q = subQuery.toLowerCase();
+    plants = plants.filter(p => p.name.toLowerCase().includes(q));
+  }
+
+  // Week-range label
+  if (weeks.length) {
+    document.getElementById('week-range-label').textContent =
+      `w${weeks[0]}–w${weeks[weeks.length-1]} · ${selectedYear}`;
+  }
+
+  // Week-header
+  const whWeeks = document.getElementById('wh-weeks');
+  let prevMo = null;
+  whWeeks.innerHTML = weeks.map(w => {
+    const mo = monthLabel(w, selectedYear);
+    const newMo = mo !== prevMo;
+    prevMo = mo;
+    return `<div class="wh-wk"><div class="wh-mo">${newMo ? mo : ''}</div>${w}</div>`;
+  }).join('');
+
+  if (plants.length === 0) {
+    document.getElementById('plant-list').innerHTML =
+      '<div class="geen-planten">Geen soorten gevonden' + (subQuery ? ' voor "' + subQuery + '"' : '') + '</div>';
+    return;
+  }
+
+  // Plant-rijen
+  const parts = [];
+  for (const plant of plants) {
+    // Naam: geslacht dimmen, rest normaal
+    const words = plant.name.split(' ');
+    const genusWord = words[0];
+    const rest = words.slice(1).join(' ');
+    const nameHtml = rest
+      ? `<span class="genus-part">${genusWord}</span> ${rest}`
+      : genusWord;
+
+    const dots = weeks.map(w => {
+      const entry = db[selectedYear][w] && db[selectedYear][w][plant.code];
+      if (!entry) return `<div class="wk-dot empty" style="min-width:38px"></div>`;
+      const c = stockColor(entry.qty);
+      const label = entry.qty >= 1000 ? Math.round(entry.qty/1000)+'k' : entry.qty;
+      return `<div class="wk-dot" style="background:${c}"
+        data-name="${plant.name.replace(/"/g,'&quot;')}"
+        data-week="${w}" data-year="${selectedYear}"
+        data-qty="${entry.qty}" data-code="${plant.code}">
+        <span class="qty-label">${label}</span>
+      </div>`;
+    }).join('');
+
+    parts.push(
+      `<div class="plant-row">` +
+        `<div class="plant-nm">${nameHtml}</div>` +
+        `<div class="plant-weeks scroll-sync">${dots}</div>` +
+      `</div>`
+    );
+  }
+  document.getElementById('plant-list').innerHTML = parts.join('');
+
+  // Scroll-sync: week-hdr en plant-weeks scrollen samen
+  syncScrollSetup();
+}
+
+// ── Scroll sync ─────────────────────────────────────────────────────────────
+let isSyncing = false;
+function syncScrollSetup() {
+  const hdr = document.getElementById('wh-weeks');
+  const rows = document.querySelectorAll('.plant-weeks');
+
+  function syncFromHdr() {
+    if (isSyncing) return; isSyncing = true;
+    rows.forEach(r => r.scrollLeft = hdr.scrollLeft);
+    isSyncing = false;
+  }
+  function syncFromRow(e) {
+    if (isSyncing) return; isSyncing = true;
+    hdr.scrollLeft = e.target.scrollLeft;
+    rows.forEach(r => { if (r !== e.target) r.scrollLeft = e.target.scrollLeft; });
+    isSyncing = false;
+  }
+
+  hdr.addEventListener('scroll', syncFromHdr, { passive: true });
+  rows.forEach(r => r.addEventListener('scroll', syncFromRow, { passive: true }));
+}
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(name, week, year, qty) {
+  document.getElementById('t-week').textContent = `Week ${week} · ${year}`;
+  document.getElementById('t-name').textContent = name;
+  document.getElementById('t-qty').textContent  = qty.toLocaleString('nl');
+  document.getElementById('t-swatch').style.background = stockColor(qty);
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+// ── Navigatie ────────────────────────────────────────────────────────────────
+function openDetail(genus) {
+  buildDetailScherm(genus);
+  document.getElementById('screen-detail').classList.remove('hidden');
+  document.getElementById('screen-zoek').style.opacity = '0';
+  document.getElementById('screen-zoek').style.pointerEvents = 'none';
+}
+function closeDetail() {
+  document.getElementById('screen-detail').classList.add('hidden');
+  document.getElementById('screen-zoek').style.opacity = '';
+  document.getElementById('screen-zoek').style.pointerEvents = '';
+  document.getElementById('zoek-input').focus();
+}
+
+// ── Events ────────────────────────────────────────────────────────────────────
+document.getElementById('zoek-input').addEventListener('input', function() {
+  buildZoekscherm(this.value.trim());
+});
+
+document.getElementById('genus-list').addEventListener('click', function(e) {
+  const item = e.target.closest('.genus-item');
+  if (!item) return;
+  openDetail(item.dataset.genus);
+});
+
+document.getElementById('btn-back').addEventListener('click', closeDetail);
+
+document.getElementById('yr-tabs').addEventListener('click', function(e) {
+  const tab = e.target.closest('.yr-tab');
+  if (!tab) return;
+  selectedYear = tab.dataset.yr;
+  document.querySelectorAll('.yr-tab').forEach(t => t.classList.toggle('active', t.dataset.yr === selectedYear));
+  renderDetail(document.getElementById('detail-zoek').value.trim());
+});
+
+document.getElementById('detail-zoek').addEventListener('input', function() {
+  renderDetail(this.value.trim());
+});
+
+document.getElementById('plant-list').addEventListener('click', function(e) {
+  const dot = e.target.closest('.wk-dot[data-qty]');
+  if (!dot) return;
+  showToast(dot.dataset.name, dot.dataset.week, dot.dataset.year, Number(dot.dataset.qty));
+});
+
+// Sluit toast bij tap buiten
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#toast') && !e.target.closest('.wk-dot')) {
+    document.getElementById('toast').classList.remove('show');
+  }
+}, { passive: true });
+
+// Back gesture / hardware back
+window.addEventListener('popstate', () => {
+  if (!document.getElementById('screen-detail').classList.contains('hidden')) {
+    closeDetail();
+  }
+});
+
+// ── Start ──────────────────────────────────────────────────────────────────
+loadFromIdb();
+</script>
+</body>
+</html>
